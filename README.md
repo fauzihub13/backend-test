@@ -1,58 +1,475 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# API Test — Laravel 13 + Sanctum
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+REST API sederhana untuk manajemen task dengan autentikasi token menggunakan **Laravel Sanctum**. Project ini menggunakan Laravel 13, PHP 8.3+, dan SQLite sebagai default database.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Daftar Isi
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- [Prasyarat](#prasyarat)
+- [Setup dari Clone sampai Jalan](#setup-dari-clone-sampai-jalan)
+- [Konfigurasi Environment](#konfigurasi-environment)
+- [Migrasi Database](#migrasi-database)
+- [Menjalankan Server](#menjalankan-server)
+- [Setup Laravel Sanctum (Middleware)](#setup-laravel-sanctum-middleware)
+- [Daftar Endpoint](#daftar-endpoint)
+- [Contoh Penggunaan API](#contoh-penggunaan-api)
+- [Troubleshooting](#troubleshooting)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Prasyarat
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Pastikan环境 (environment) lokal kamu sudah terinstall:
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Tool         | Versi Minimum | Cek Versi         |
+| ------------ | ------------- | ----------------- |
+| PHP          | 8.3           | `php -v`          |
+| Composer     | 2.x           | `composer -V`     |
+| Node.js      | 20.x          | `node -v`         |
+| npm          | 10.x          | `npm -v`          |
+| SQLite       | 3.x           | `sqlite3 --version` |
+| Git          | latest        | `git --version`   |
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### Ekstensi PHP yang dibutuhkan
 
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+php-sqlite3, php-mbstring, php-xml, php-curl, php-zip, php-bcmath
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Cek dengan:
 
-## Contributing
+```bash
+php -m | grep -iE 'sqlite|mbstring|xml|curl|zip|bcmath'
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## Setup dari Clone sampai Jalan
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 1. Clone Repository
 
-## Security Vulnerabilities
+```bash
+git clone <URL_REPOSITORY_KAMU> api-test
+cd api-test
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 2. Install Dependency PHP
+
+```bash
+composer install
+```
+
+### 3. Install Dependency Node (opsional, untuk Vite/asset build)
+
+```bash
+npm install
+npm run build
+```
+
+> **Catatan:** Project ini adalah **pure API** (tidak butuh frontend). Step `npm` boleh dilewati kalau tidak ada perubahan asset.
+
+### 4. Copy File Environment
+
+```bash
+cp .env.example .env
+```
+
+### 5. Generate Application Key
+
+```bash
+php artisan key:generate
+```
+
+### 6. Buat File Database SQLite
+
+Karena default `DB_CONNECTION=sqlite`, file database harus dibuat manual:
+
+```bash
+touch database/database.sqlite
+```
+
+### 7. Jalankan Migrasi
+
+```bash
+php artisan migrate
+```
+
+Perintah ini akan membuat tabel:
+
+- `users`
+- `password_reset_tokens`
+- `sessions`
+- `cache`, `cache_locks`
+- `jobs`, `job_batches`, `failed_jobs`
+- `tasks`
+- `personal_access_tokens` ← **wajib untuk Sanctum**
+
+### 8. Jalankan Server
+
+```bash
+php artisan serve
+```
+
+Server jalan di: **http://localhost:8000**
+
+Cek health check endpoint:
+
+```bash
+curl http://localhost:8000/up
+```
+
+Kalau dapat response HTTP/1.1 200 OK, server sudah jalan. 🎉
+
+---
+
+## Konfigurasi Environment
+
+File `.env` yang penting untuk Sanctum API:
+
+```env
+APP_NAME=API-Test
+APP_ENV=local
+APP_KEY=base64:xxxxx...   # di-generate otomatis oleh key:generate
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+
+DB_CONNECTION=sqlite
+# DB_DATABASE sudah otomatis absolute_path dari database/database.sqlite
+
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+
+# Sanctum — biarkan default untuk API murni
+SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000
+```
+
+---
+
+## Setup Laravel Sanctum (Middleware)
+
+Sanctum di project ini sudah terinstall dan dikonfigurasi. Berikut penjelasan step-by-step apa saja yang sudah/harus dilakukan.
+
+### ✅ Yang Sudah Dilakukan di Project Ini
+
+#### a. Install Package via Composer
+
+Package `laravel/sanctum` sudah ada di `composer.json`:
+
+```json
+"require": {
+    "php": "^8.3",
+    "laravel/framework": "^13.8",
+    "laravel/sanctum": "^4.3"
+}
+```
+
+Kalau install manual di project baru:
+
+```bash
+composer require laravel/sanctum
+php artisan install:api
+```
+
+> `install:api` akan otomatis publish config Sanctum, menjalankan migration `personal_access_tokens`, dan mendaftarkan middleware.
+
+#### b. User Model sudah pakai Trait `HasApiTokens`
+
+File `app/Models/User.php`:
+
+```php
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasFactory, Notifiable, HasApiTokens;
+    // ...
+}
+```
+
+Trait ini ngasih method `createToken()`, `tokens()`, dll.
+
+#### c. Tabel `personal_access_tokens` sudah ada
+
+Dibuat via migration `2026_06_22_145321_create_personal_access_tokens_table.php`. Cek:
+
+```bash
+sqlite3 database/database.sqlite ".tables"
+```
+
+Harus ada `personal_access_tokens` di daftar.
+
+#### d. Route API sudah diproteksi `auth:sanctum`
+
+Lihat `routes/api.php`:
+
+```php
+Route::group(['prefix' => 'tasks'], function () {
+    Route::post('/',    [TaskController::class, 'createTask'])->middleware('auth:sanctum');
+    Route::get('/',     [TaskController::class, 'getTasks'])->middleware('auth:sanctum');
+    Route::put('/{id}', [TaskController::class, 'updateTask'])->middleware('auth:sanctum');
+    Route::delete('/{id}', [TaskController::class, 'deleteTask'])->middleware('auth:sanctum');
+});
+```
+
+#### e. Exception untuk API selalu render JSON
+
+Di `bootstrap/app.php`:
+
+```php
+->withExceptions(function (Exceptions $exceptions): void {
+    $exceptions->shouldRenderJsonWhen(
+        fn (Request $request) => $request->is('api/*'),
+    );
+})
+```
+
+Jadi kalau token invalid, response-nya JSON, bukan HTML 401 page.
+
+---
+
+### 🔐 Alur Autentikasi Sanctum
+
+#### 1️⃣ Register user baru
+
+```http
+POST /api/register
+Content-Type: application/json
+
+{
+  "name": "Budi",
+  "email": "budi@mail.com",
+  "password": "password123",
+  "password_confirmation": "password123"
+}
+```
+
+Response:
+
+```json
+{
+  "message": "Berhasil membuat akun",
+  "user": { "id": 1, "name": "Budi", "email": "budi@mail.com", "role": "user" }
+}
+```
+
+#### 2️⃣ Login untuk dapat token
+
+```http
+POST /api/login
+Content-Type: application/json
+
+{
+  "email": "budi@mail.com",
+  "password": "password123"
+}
+```
+
+Response:
+
+```json
+{
+  "message": "Login berhasil",
+  "access_token": "1|abcdefghijklmnop...",
+  "token_type": "Bearer",
+  "user": { "id": 1, "name": "Budi", "email": "budi@mail.com", "role": "user" }
+}
+```
+
+Simpan `access_token` — ini yang dipakai untuk request berikutnya.
+
+#### 3️⃣ Kirim token via header `Authorization`
+
+Setiap request ke endpoint yang diproteksi `auth:sanctum`, kirim header:
+
+```
+Authorization: Bearer <access_token>
+Accept: application/json
+```
+
+> **Penting:** tambahkan `Accept: application/json` agar Laravel return JSON 401 (bukan redirect ke halaman login) kalau token invalid.
+
+---
+
+### 🛡️ Cara Pakai Middleware `auth:sanctum`
+
+#### Opsi A — Protek Per-Route (yang dipakai project ini)
+
+```php
+Route::get('/profile', function (Request $request) {
+    return $request->user();
+})->middleware('auth:sanctum');
+```
+
+#### Opsi B — Protek Group Route
+
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/tasks', [TaskController::class, 'createTask']);
+    Route::get('/tasks',  [TaskController::class, 'getTasks']);
+});
+```
+
+#### Opsi C — Custom Middleware dengan Alias (sudah dipakai)
+
+Project ini punya `App\Http\Middleware\AuthMiddleware` (alias `role`) yang cek role user:
+
+```php
+// app/Http/Middleware/AuthMiddleware.php
+public function handle(Request $request, Closure $next, $role): Response
+{
+    $user = $request->user();
+    if (!$user || $user->role !== $role) {
+        return response()->json(['message' => 'Unauthorized'], 401);
+    }
+    return $next($request);
+}
+```
+
+Didaftarkan di `bootstrap/app.php`:
+
+```php
+->withMiddleware(function (Middleware $middleware): void {
+    $middleware->alias([
+        'role' => AuthMiddleware::class,
+    ]);
+})
+```
+
+Pemakaian di route:
+
+```php
+Route::delete('/tasks/{id}', [TaskController::class, 'deleteTask'])
+    ->middleware(['auth:sanctum', 'role:admin']);
+```
+
+---
+
+### 🧹 Cara Pakai di Controller
+
+Ambil user yang sedang login dari request:
+
+```php
+public function getTasks(Request $request)
+{
+    $user = $request->user();   // ← null kalau tidak terautentikasi
+    return response()->json(['tasks' => $user->tasks]);
+}
+```
+
+Buat token baru (misal di endpoint login):
+
+```php
+$token = $user->createToken('nama-device')->plainTextToken;
+```
+
+Hapus token saat logout:
+
+```php
+$request->user()->currentAccessToken()->delete();
+```
+
+---
+
+## Daftar Endpoint
+
+Base URL: `http://localhost:8000/api`
+
+| Method | Endpoint        | Auth           | Deskripsi                       |
+| ------ | --------------- | -------------- | ------------------------------- |
+| POST   | `/register`     | -              | Register user baru              |
+| POST   | `/login`        | -              | Login & dapatkan token          |
+| POST   | `/tasks`        | `auth:sanctum` | Buat task baru                  |
+| GET    | `/tasks`        | `auth:sanctum` | Ambil semua task user           |
+| PUT    | `/tasks/{id}`   | `auth:sanctum` | Update task berdasarkan id      |
+| DELETE | `/tasks/{id}`   | `auth:sanctum` | Hapus task berdasarkan id       |
+| GET    | `/up`           | -              | Health check                    |
+
+---
+
+## Contoh Penggunaan API
+
+### Pakai cURL
+
+```bash
+# 1. Register
+curl -X POST http://localhost:8000/api/register \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"name":"Budi","email":"budi@mail.com","password":"password123","password_confirmation":"password123"}'
+
+# 2. Login
+curl -X POST http://localhost:8000/api/login \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"email":"budi@mail.com","password":"password123"}'
+
+# Simpan token ke variable
+TOKEN="1|abcdefghijklmnop..."
+
+# 3. Get Tasks
+curl -X GET http://localhost:8000/api/tasks \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/json"
+
+# 4. Create Task
+curl -X POST http://localhost:8000/api/tasks \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"title":"Belajar Sanctum","description":"Setup middleware"}'
+```
+
+### Pakai HTTPie (alternatif)
+
+```bash
+http POST localhost:8000/api/login email=budi@mail.com password=password123
+http localhost:8000/api/tasks Authorization:"Bearer $TOKEN"
+```
+
+---
+
+## Troubleshooting
+
+### ❌ `SQLSTATE[HY000] [14] unable to open database file`
+
+Database SQLite belum dibuat:
+
+```bash
+touch database/database.sqlite
+php artisan migrate
+```
+
+### ❌ `Route [login] not defined` saat hit endpoint tanpa token
+
+Tambahkan header `Accept: application/json` di setiap request, atau pastikan `bootstrap/app.php` sudah punya:
+
+```php
+$exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));
+```
+
+### ❌ Token invalid / `Unauthenticated`
+
+- Pastikan header-nya: `Authorization: Bearer <token>` (huruf B besar, ada spasi)
+- Pastikan token masih ada di tabel `personal_access_tokens`
+- Cek masa berlaku token di `config/sanctum.php` → `'expiration'`
+
+### ❌ `Class "Laravel\Sanctum\HasApiTokens" not found`
+
+```bash
+composer require laravel/sanctum
+php artisan install:api
+```
+
+### ❌ Port 8000 sudah dipakai
+
+```bash
+php artisan serve --port=8080
+```
+
+---
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Project ini untuk pembelajaran. Bebas dipakai dan dimodifikasi.

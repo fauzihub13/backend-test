@@ -9,7 +9,7 @@ Route::group(['prefix' => 'tasks'], function () {
     Route::post('/', [TaskController::class, 'createTask'])->middleware('auth:sanctum');
     Route::get('/', [TaskController::class, 'getTasks'])->middleware('auth:sanctum');
     Route::put('/{id}', [TaskController::class, 'updateTask'])->middleware('auth:sanctum');
-    Route::delete('/{id}', [TaskController::class, 'deleteTask'])->middleware('auth:sanctum', 'role:admin');
+    Route::delete('/{id}', [TaskController::class, 'deleteTask'])->middleware('auth:sanctum');
 });
 
 
